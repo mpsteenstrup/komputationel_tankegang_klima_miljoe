@@ -8,7 +8,7 @@
 * Simulering af noget klima.
     * Transfer fra NetLogo til Python
 * Algoritmisk tankegang.
-
+* 
 
 ### PRIM model
 

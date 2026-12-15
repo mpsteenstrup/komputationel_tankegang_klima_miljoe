@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jordens Strålingsbalance &amp; Drivhuseffekten</title>
+    <style>
+        /* Mørkt, videnskabeligt dashboard-tema med tydelig farvekodning */
+        :root {
+            --bg-page: #0b1120;
+            --bg-card: #111827;
+            --bg-elevated: #1e293b;
+            --bg-input: #0f172a;
+            --border-color: #273549;
+            --border-highlight: #3b4f6b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+
+            /* Fysiske energifarver */
+            --sun-yellow: #facc15;
+            --heat-red: #ef4444;
+            --ir-magenta: #f0abfc;
+            --ir-magenta-strong: #e879f9;
+            --co2-green: #22c55e;
+            --accent-cyan: #38bdf8;
+            --accent-emerald: #10b981;
+
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Topbjælke / Header */
+        header {
+            background: rgba(17, 24, 39, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.9rem 1.5rem;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem;
+        }
+
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+
+        .logo-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.16) 0%, rgba(232, 121, 249, 0.16) 100%);
+            border: 1px solid rgba(250, 204, 21, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 1.18rem;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+            color: var(--text-main);
+        }
+
+        .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.9rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            padding: 0.42rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.38rem;
+        }
+
+        .dot-sun {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--sun-yellow);
+            box-shadow: 0 0 6px rgba(250, 204, 21, 0.7);
+        }
+
+        .dot-heat {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--heat-red);
+            box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+        }
+
+        .ray-ir {
+            width: 14px;
+            height: 3.5px;
+            background: #ff2aff;
+            border-radius: 2px;
+            box-shadow: 0 0 6px rgba(255, 42, 255, 0.7);
+        }
+
+        .legend-co2 {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .legend-co2 span {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            border: 1px solid #020617;
+            background: #ffffff;
+        }
+
+        .legend-co2 span.c-atom {
+            width: 9px;
+            height: 9px;
+            background: var(--co2-green);
+            margin: 0 -2px;
+            z-index: 1;
+        }
+
+        /* Hovedlayout */
+        main {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.35rem;
+            flex-grow: 1;
+        }
+
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 410px 1fr;
+            gap: 1.35rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1080px) {
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .column-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        /* Kort / Paneler */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .card-title {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+
+        .card-heading {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Status-indikator */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: var(--bg-elevated);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+
+        .status-pill.running {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.4);
+            color: #34d399;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #64748b;
+        }
+
+        .status-pill.running .status-dot {
+            background: #10b981;
+            animation: pulse 1.4s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+
+        /* Knapper */
+        .btn-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.55rem;
+        }
+
+        .btn-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.55rem;
+        }
+
+        button {
+            font-family: inherit;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.58rem 0.8rem;
+            font-size: 0.84rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            transition: all 0.14s ease;
+            user-select: none;
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .btn-neutral {
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            border-color: var(--border-highlight);
+        }
+
+        .btn-neutral:hover {
+            background: #283548;
+            border-color: #4b6282;
+        }
+
+        .btn-primary {
+            background: #0284c7;
+            border-color: #0ea5e9;
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: #0369a1;
+        }
+
+        .btn-pause {
+            background: #d97706;
+            border-color: #f59e0b;
+            color: #ffffff;
+        }
+
+        .btn-pause:hover {
+            background: #b45309;
+        }
+
+        .btn-download {
+            background: rgba(56, 189, 248, 0.12);
+            border-color: rgba(56, 189, 248, 0.35);
+            color: #7dd3fc;
+            padding: 0.45rem 0.85rem;
+            font-size: 0.8rem;
+        }
+
+        .btn-download:hover {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        .btn-co2-add {
+            background: rgba(34, 197, 94, 0.14);
+            border-color: rgba(34, 197, 94, 0.4);
+            color: #4ade80;
+        }
+
+        .btn-co2-add:hover {
+            background: rgba(34, 197, 94, 0.24);
+            border-color: #22c55e;
+        }
+
+        .btn-co2-remove {
+            background: rgba(239, 68, 68, 0.14);
+            border-color: rgba(239, 68, 68, 0.4);
+            color: #f87171;
+        }
+
+        .btn-co2-remove:hover {
+            background: rgba(239, 68, 68, 0.24);
+            border-color: #ef4444;
+        }
+
+        .preset-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.45rem;
+            margin-top: 0.5rem;
+        }
+
+        .btn-preset {
+            padding: 0.38rem 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            background: var(--bg-input);
+            color: var(--text-muted);
+            border-radius: var(--radius-sm);
+        }
+
+        .btn-preset:hover {
+            background: rgba(34, 197, 94, 0.14);
+            border-color: rgba(34, 197, 94, 0.4);
+            color: #86efac;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 0.95rem 0;
+        }
+
+        /* Sliders */
+        .slider-group {
+            margin-bottom: 0.85rem;
+        }
+
+        .slider-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.3rem;
+            font-size: 0.83rem;
+        }
+
+        .slider-label {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .slider-badge {
+            font-size: 0.76rem;
+            font-weight: 600;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            padding: 0.14rem 0.52rem;
+            border-radius: 6px;
+            color: var(--accent-cyan);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .slider-hints {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-top: 0.15rem;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #273549;
+            border-radius: 999px;
+            outline: none;
+            margin: 0.3rem 0;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            border: 2px solid #0f172a;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+            transition: transform 0.1s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.14);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 17px;
+            height: 17px;
+            border: 2px solid #0f172a;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        /* Tællerkort (Monitors) */
+        .monitors-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.7rem;
+        }
+
+        .monitor-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 0.8rem 0.95rem;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .monitor-box.temp-highlight {
+            grid-column: span 2;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.14) 0%, rgba(17, 24, 39, 0.95) 65%);
+            border-color: rgba(239, 68, 68, 0.45);
+        }
+
+        .monitor-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+
+        .monitor-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-main);
+        }
+
+        .monitor-sub {
+            font-size: 0.71rem;
+            color: var(--text-dim);
+            margin-top: 0.15rem;
+        }
+
+        .val-temp { color: #f87171; font-size: 1.65rem; }
+        .val-green { color: #4ade80; }
+        .val-magenta { color: #e879f9; }
+        .val-cyan { color: #38bdf8; }
+
+        /* Simuleringsverden */
+        .world-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .world-badges {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .code-formula {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            background: var(--bg-input);
+            padding: 0.15rem 0.45rem;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+
+        .checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.38rem;
+            font-size: 0.79rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label input {
+            width: 14px;
+            height: 14px;
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        /* Aspect ratio 49 : 31 matcher præcist NetLogo-verdenen (x: -24..24 = 49, y: -8..22 = 31) */
+        .world-container {
+            width: 100%;
+            aspect-ratio: 49 / 31;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 2px solid var(--border-highlight);
+            background: #020617;
+            position: relative;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+        }
+
+        .world-container canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* To realtidsgrafer side om side */
+        .plots-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.1rem;
+        }
+
+        @media (max-width: 720px) {
+            .plots-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .plot-wrapper {
+            width: 100%;
+            height: 205px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            position: relative;
+            margin-top: 0.55rem;
+        }
+
+        .plot-wrapper canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Pædagogisk forklaring */
+        .info-card h2 {
+            font-size: 1.02rem;
+            font-weight: 700;
+            margin-bottom: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-main);
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 1.2rem;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 780px) {
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .info-block h3 {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.35rem;
+        }
+
+        .info-block p {
+            margin-bottom: 0.5rem;
+        }
+
+        .info-block ul {
+            padding-left: 1.15rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.38rem;
+        }
+
+        .experiment-callout {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.28);
+            border-radius: var(--radius-md);
+            padding: 0.95rem 1.05rem;
+        }
+
+        .experiment-callout h3 {
+            color: #6ee7b7;
+        }
+
+        .experiment-callout ul {
+            color: #a7f3d0;
+        }
+
+        footer {
+            text-align: center;
+            padding: 1.15rem;
+            font-size: 0.77rem;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-card);
+            margin-top: 1.75rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Topbjælke -->
+    <header>
+        <div class="header-inner">
+            <div class="title-group">
+                <div class="logo-badge" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="5" fill="#facc15"/>
+                        <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" stroke="#facc15" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1>Jordens Strålingsbalance &amp; Drivhuseffekten</h1>
+                    <p class="subtitle">Interaktiv NetLogo-inspireret klimamodel med indstråling, albedo, varmeenergi og CO₂</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div class="legend-bar" aria-label="Signaturforklaring">
+                    <span class="legend-item"><span class="dot-sun"></span> Solstråling</span>
+                    <span class="legend-item"><span class="dot-heat"></span> Varmeenergi</span>
+                    <span class="legend-item"><span class="ray-ir"></span> IR-stråling</span>
+                    <span class="legend-item">
+                        <span class="legend-co2" aria-hidden="true"><span></span><span class="c-atom"></span><span></span></span>
+                        CO₂
+                    </span>
+                </div>
+
+                <button id="btnDownload" type="button" class="btn-download" title="Gem denne simulering som en selvstændig HTML-fil">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Download .html
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hovedindhold -->
+    <main>
+        <div class="workspace-grid">
+
+            <!-- Venstre kolonne: Kontrolpanel & Live-tællere -->
+            <div class="column-stack">
+
+                <!-- Kontrolpanel -->
+                <section class="card" aria-label="Kontrolpanel">
+                    <div class="card-header">
+                        <span class="card-title">Kontrolpanel</span>
+                        <span id="statusPill" class="status-pill">
+                            <span class="status-dot"></span>
+                            <span id="statusText">Sat på pause</span>
+                        </span>
+                    </div>
+
+                    <!-- Setup, Go/Pause, Step -->
+                    <div class="btn-grid-3">
+                        <button id="btnSetup" type="button" class="btn-neutral" title="Nulstil verden, energi og tællere">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                                <path d="M3 3v5h5"/>
+                            </svg>
+                            Setup
+                        </button>
+
+                        <button id="btnGo" type="button" class="btn-primary">
+                            <svg id="iconPlay" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="5 3 19 12 5 21 5 3"/>
+                            </svg>
+                            <svg id="iconPause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                                <rect x="6" y="4" width="4" height="16"/>
+                                <rect x="14" y="4" width="4" height="16"/>
+                            </svg>
+                            <span id="btnGoText">Go</span>
+                        </button>
+
+                        <button id="btnStep" type="button" class="btn-neutral" title="Kør 1 tick ad gangen">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="5 4 15 12 5 20 5 4"/>
+                                <line x1="19" y1="5" x2="19" y2="19"/>
+                            </svg>
+                            Step
+                        </button>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- CO2-styring -->
+                    <div style="margin-bottom: 0.45rem; display: flex; justify-content: space-between; align-items: center;">
+                        <span class="slider-label">Drivhusgasser (CO₂)</span>
+                        <span id="co2Badge" class="slider-badge" style="color:#4ade80;">25 CO₂</span>
+                    </div>
+
+                    <div class="btn-grid-2">
+                        <button id="btnAddCO2" type="button" class="btn-co2-add">+ Tilføj CO₂ (+25)</button>
+                        <button id="btnRemoveCO2" type="button" class="btn-co2-remove">− Fjern CO₂ (−25)</button>
+                    </div>
+
+                    <div class="preset-row">
+                        <button type="button" class="btn-preset" data-target-co2="0">0 CO₂</button>
+                        <button type="button" class="btn-preset" data-target-co2="100">100 CO₂</button>
+                        <button type="button" class="btn-preset" data-target-co2="200">200 CO₂</button>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- Slidere: Albedo, Solstyrke, Simuleringshastighed -->
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <label for="albedoSlider" class="slider-label">Albedo (refleksionsevne)</label>
+                            <span id="albedoDisplay" class="slider-badge">0.30 (30%)</span>
+                        </div>
+                        <input id="albedoSlider" type="range" min="0" max="1" step="0.01" value="0.30">
+                        <div class="slider-hints">
+                            <span>0.00 (Mørk / alt absorberes)</span>
+                            <span>1.00 (Hvid is / alt reflekteres)</span>
+                        </div>
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <label for="sunSlider" class="slider-label">Solstyrke (Sun Brightness)</label>
+                            <span id="sunDisplay" class="slider-badge" style="color:#facc15;">1.00 ×</span>
+                        </div>
+                        <input id="sunSlider" type="range" min="0.5" max="2.0" step="0.05" value="1.0">
+                        <div class="slider-hints">
+                            <span>0.50 (Svag sol)</span>
+                            <span>1.00 (Normal)</span>
+                            <span>2.00 (Stærk sol)</span>
+                        </div>
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <label for="speedSlider" class="slider-label">Simuleringshastighed</label>
+                            <span id="speedDisplay" class="slider-badge">30 ticks/sek</span>
+                        </div>
+                        <input id="speedSlider" type="range" min="5" max="60" step="1" value="30">
+                    </div>
+                </section>
+
+                <!-- Live-tællere (Monitors) -->
+                <section class="monitors-grid" aria-label="Live-tællere">
+                    <div class="monitor-box temp-highlight">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span class="monitor-label">Jordens temperatur</span>
+                            <span id="heatPacketsBadge" class="code-formula">30 varmeprikker</span>
+                        </div>
+                        <span id="monTemp" class="monitor-value val-temp">15.0 °C</span>
+                        <span class="monitor-sub">Bestemt af mængden af oplagret varmeenergi i jorden</span>
+                    </div>
+
+                    <div class="monitor-box">
+                        <span class="monitor-label">CO₂-mængde</span>
+                        <span id="monCO2" class="monitor-value val-green">25</span>
+                        <span class="monitor-sub">Molekyler i atmosfæren</span>
+                    </div>
+
+                    <div class="monitor-box">
+                        <span class="monitor-label">Ticks (tid)</span>
+                        <span id="monTicks" class="monitor-value">0</span>
+                        <span class="monitor-sub">Simuleringstrin</span>
+                    </div>
+
+                    <div class="monitor-box">
+                        <span class="monitor-label">IR forladt jorden</span>
+                        <span id="monExited" class="monitor-value val-cyan">0</span>
+                        <span class="monitor-sub">Undsluppet til rummet (y &gt; 17)</span>
+                    </div>
+
+                    <div class="monitor-box">
+                        <span class="monitor-label">Reflekterede IR-stråler</span>
+                        <span id="monReflected" class="monitor-value val-magenta">0</span>
+                        <span class="monitor-sub">Tilbagekastet af CO₂ til jorden</span>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Højre kolonne: Simuleringslærred, To Realtidsgrafer & Forklaring -->
+            <div class="column-stack">
+
+                <!-- Simuleringsverden -->
+                <section class="card" aria-label="Simuleringsverden">
+                    <div class="world-toolbar">
+                        <div class="world-badges">
+                            <h2 class="card-heading">Simuleringsverden</h2>
+                            <span class="code-formula">x: [-24, 24] • y: [-8, 22]</span>
+                        </div>
+                        <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+                            <label class="checkbox-label">
+                                <input id="chkLabels" type="checkbox" checked>
+                                <span>Lagmarkeringer</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input id="chkGrid" type="checkbox">
+                                <span>Patch-gitter</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="world-container">
+                        <canvas id="worldCanvas"></canvas>
+                    </div>
+                </section>
+
+                <!-- To side-om-side realtidsgrafer -->
+                <section class="plots-grid" aria-label="Realtidsgrafer">
+                    <!-- Graf 1: Tid / Temperatur (°C) -->
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+                            <div>
+                                <h3 class="card-heading">Tid (Ticks) / Temperatur (°C)</h3>
+                                <p class="subtitle">Jordens temperaturudvikling over tid</p>
+                            </div>
+                            <span id="plotTempBadge" class="slider-badge" style="color:#f87171;">15.0 °C</span>
+                        </div>
+                        <div class="plot-wrapper">
+                            <canvas id="tempPlotCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Graf 2: Tid / Brøkdel reflekterede IR-stråler -->
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+                            <div>
+                                <h3 class="card-heading">Brøkdel reflekterede IR-stråler</h3>
+                                <p class="subtitle">reflekterede / (forladt + reflekterede)</p>
+                            </div>
+                            <span id="plotRatioBadge" class="slider-badge" style="color:#e879f9;">0.000</span>
+                        </div>
+                        <div class="plot-wrapper">
+                            <canvas id="ratioPlotCanvas"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Pædagogisk forklaring på dansk -->
+                <section class="card info-card">
+                    <h2>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="16" x2="12" y2="12"/>
+                            <line x1="12" y1="8" x2="12.01" y2="8"/>
+                        </svg>
+                        Energibalancen &amp; Drivhuseffekten – sådan virker modellen
+                    </h2>
+
+                    <div class="info-grid">
+                        <div class="info-block">
+                            <h3>Det fysiske energikredsløb</h3>
+                            <ul>
+                                <li><strong style="color:#facc15;">Indstråling (gule prikker):</strong> Kortbølget sollys strømmer ind fra rummet. Ved jordoverfladen (<code class="code-formula">y = 0</code>) reflekteres en del direkte tilbage ud i rummet styret af <strong>Albedo</strong>, mens resten absorberes.</li>
+                                <li><strong style="color:#f87171;">Varmeenergi (røde prikker):</strong> Absorberet solenergi omdannes til varme i jorden (<code class="code-formula">y &lt; 0</code>). Jo flere røde varmeprikker der er samlet i jorden, desto højere er <strong>Jordens temperatur (°C)</strong>.</li>
+                                <li><strong style="color:#e879f9;">IR-udstråling &amp; CO₂:</strong> Varmeprikkerne udsender langbølgede <strong>infrarøde strålepile (IR)</strong> op mod rummet (hyppigere jo varmere jorden er). Rammer en IR-stråle et <strong>CO₂-molekyle</strong> i atmosfæren (<code class="code-formula">y = 1..17</code>), kastes den tilbage mod jorden, optages på ny som varme og øger temperaturen.</li>
+                            </ul>
+                        </div>
+
+                        <div class="info-block experiment-callout">
+                            <h3>Forslag til elevforsøg</h3>
+                            <ul>
+                                <li><strong>1. Strålingsligevægt:</strong> Lad modellen køre ved standardindstillinger (Albedo 0.30, Solstyrke 1.0, 25 CO₂) og se på temperaturgrafen, hvordan temperaturen svinger omkring en stabil ligevægt på ca. <strong>14–16 °C</strong>, hvor indgående energi svarer til udgående IR-energi.</li>
+                                <li><strong>2. Øget drivhuseffekt:</strong> Tryk på <strong>100 CO₂</strong> eller <strong>200 CO₂</strong>. Observer hvordan brøkdelen af reflekterede IR-stråler stiger, og hvordan Jordens temperatur stiger mod en ny, varmere ligevægt.</li>
+                                <li><strong>3. Is-albedo-feedback:</strong> Sæt Albedo op til <strong>0.80</strong> (snedækket jord) eller ned til <strong>0.10</strong> (mørkt hav), og aflæs temperaturændringen på grafen.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        Interaktiv klimasimulering baseret på NetLogo Climate Change / Strålingsbalance-modellen • Kører 100% lokalt i browseren
+    </footer>
+
+    <!-- Indbygget JavaScript Simuleringsmotor -->
+    <script>
+        (function() {
+            "use strict";
+
+            // =========================================================================
+            // 1. KONSTANTER & VERDENSDIMENSIONER (NetLogo-koordinatsystem)
+            // =========================================================================
+            const MIN_X = -24;
+            const MAX_X = 24;
+            const COLS = 49; // -24 til +24 inkl. 0
+
+            const MIN_Y = -8;
+            const MAX_Y = 22;
+            const ROWS = 31; // -8 til +22 inkl. 0
+
+            const EARTH_TOP = 0;            // pycor = 0 er jordoverfladen
+            const SKY_TOP = MAX_Y - 5;      // 22 - 5 = 17 (pycor 1..17 er atmosfære, >17 er rummet)
+
+            const EDGE_MIN_X = MIN_X - 0.5; // -24.5
+            const EDGE_MAX_X = MAX_X + 0.5; // +24.5
+            const EDGE_MIN_Y = MIN_Y - 0.5; // -8.5
+            const EDGE_MAX_Y = MAX_Y + 0.5; // +22.5
+
+            // Temperaturkalibrering:
+            // Ved standard (albedo = 0.30, solstyrke = 1.0, 25 CO2) stabiliserer varmeenergien sig omkring ~30 pakker -> ~15.0 °C
+            const BASELINE_HEAT_PACKETS = 30;
+            const BASELINE_TEMP_C = 15.0;
+            const DEG_PER_PACKET = 0.55;
+
+            // =========================================================================
+            // 2. TILSTANDSVARIABLER
+            // =========================================================================
+            let albedo = 0.30;
+            let sunBrightness = 1.0;
+
+            let countExitedIRs = 0;
+            let countReflectedIRs = 0;
+            let ticks = 0;
+            let sunSpawnAccumulator = 0;
+
+            // Agent-lister
+            let sunrays = []; // Gule solstråler: { x, y, heading, reflected }
+            let heats = [];   // Røde varmeprikker i jorden: { x, y, heading }
+            let irs = [];     // Magenta IR-stråler: { x, y, heading, returningDown }
+            let co2s = [];    // Grønne/hvide CO2-molekyler: { x, y, heading }
+
+            // Graf-historik
+            let plotHistory = []; // { tick, temp, ratio }
+
+            // Afspilning & visning
+            let isRunning = false;
+            let ticksPerSecond = 30;
+            let lastFrameTime = 0;
+            let tickAccumulator = 0;
+            let showGrid = false;
+            let showLabels = true;
+
+            // =========================================================================
+            // 3. DOM-REFERENCER
+            // =========================================================================
+            const worldCanvas = document.getElementById("worldCanvas");
+            const worldCtx = worldCanvas.getContext("2d");
+            const tempPlotCanvas = document.getElementById("tempPlotCanvas");
+            const tempPlotCtx = tempPlotCanvas.getContext("2d");
+            const ratioPlotCanvas = document.getElementById("ratioPlotCanvas");
+            const ratioPlotCtx = ratioPlotCanvas.getContext("2d");
+
+            const btnSetup = document.getElementById("btnSetup");
+            const btnGo = document.getElementById("btnGo");
+            const btnStep = document.getElementById("btnStep");
+            const btnGoText = document.getElementById("btnGoText");
+            const iconPlay = document.getElementById("iconPlay");
+            const iconPause = document.getElementById("iconPause");
+            const btnDownload = document.getElementById("btnDownload");
+
+            const statusPill = document.getElementById("statusPill");
+            const statusText = document.getElementById("statusText");
+
+            const btnAddCO2 = document.getElementById("btnAddCO2");
+            const btnRemoveCO2 = document.getElementById("btnRemoveCO2");
+            const presetBtns = document.querySelectorAll(".btn-preset");
+            const co2Badge = document.getElementById("co2Badge");
+
+            const albedoSlider = document.getElementById("albedoSlider");
+            const albedoDisplay = document.getElementById("albedoDisplay");
+            const sunSlider = document.getElementById("sunSlider");
+            const sunDisplay = document.getElementById("sunDisplay");
+            const speedSlider = document.getElementById("speedSlider");
+            const speedDisplay = document.getElementById("speedDisplay");
+
+            const chkGrid = document.getElementById("chkGrid");
+            const chkLabels = document.getElementById("chkLabels");
+
+            const monTemp = document.getElementById("monTemp");
+            const heatPacketsBadge = document.getElementById("heatPacketsBadge");
+            const monCO2 = document.getElementById("monCO2");
+            const monTicks = document.getElementById("monTicks");
+            const monExited = document.getElementById("monExited");
+            const monReflected = document.getElementById("monReflected");
+            const plotTempBadge = document.getElementById("plotTempBadge");
+            const plotRatioBadge = document.getElementById("plotRatioBadge");
+
+            // =========================================================================
+            // 4. MATEMATIK & FARVEHJÆLPERE
+            // =========================================================================
+
+            /**
+             * Konverterer NetLogo-heading (0° = op, 90° = højre, 180° = ned) til (dx, dy).
+             */
+            function headingToVector(headingDeg) {
+                const rad = (headingDeg * Math.PI) / 180;
+                return {
+                    dx: Math.sin(rad),
+                    dy: Math.cos(rad)
+                };
+            }
+
+            function normalizeHeading(deg) {
+                return ((deg % 360) + 360) % 360;
+            }
+
+            function isInsideWorld(x, y) {
+                return x >= EDGE_MIN_X && x <= EDGE_MAX_X && y >= EDGE_MIN_Y && y <= EDGE_MAX_Y;
+            }
+
+            function toPatchCoords(x, y) {
+                return {
+                    px: Math.round(x),
+                    py: Math.round(y)
+                };
+            }
+
+            /**
+             * Beregner Jordens aktuelle temperatur (°C) ud fra antallet af røde varmeprikker.
+             */
+            function getCurrentTemperature() {
+                const temp = BASELINE_TEMP_C + (heats.length - BASELINE_HEAT_PACKETS) * DEG_PER_PACKET;
+                return Math.max(-40, temp);
+            }
+
+            /**
+             * Farvelægning af de 4 lag i NetLogo-verdenen.
+             * Jordoverfladen (y = 0) skifter nuance fra mørk (albedo = 0) til lys snehvid (albedo = 1).
+             */
+            function getPatchColor(pycor) {
+                if (pycor > SKY_TOP) {
+                    // Rummet (y = 18..22): sort til mørk skifergrå
+                    const t = (MAX_Y - pycor) / (MAX_Y - (SKY_TOP + 1));
+                    const shade = Math.round(8 + t * 34);
+                    return `rgb(${shade}, ${shade + 2}, ${shade + 8})`;
+                }
+
+                if (pycor > EARTH_TOP) {
+                    // Atmosfæren (y = 1..17): blå gradient
+                    const t = Math.max(0, Math.min(1, (pycor - (-18)) / (22 - (-18))));
+                    const r = Math.round(14 + t * 75);
+                    const g = Math.round(55 + t * 125);
+                    const b = Math.round(140 + t * 105);
+                    return `rgb(${r}, ${g}, ${b})`;
+                }
+
+                if (pycor === EARTH_TOP) {
+                    // Jordoverfladen (y = 0): skifter nuance efter albedo (0 = mørkebrun/sort, 1 = snehvid)
+                    const r = Math.round(35 + albedo * 215);
+                    const g = Math.round(48 + albedo * 204);
+                    const b = Math.round(38 + albedo * 217);
+                    return `rgb(${r}, ${g}, ${b})`;
+                }
+
+                // Jordens indre (y = -8..-1): varm rødbrun jordnuance
+                return "#8c3b36";
+            }
+
+            // =========================================================================
+            // 5. SIMULERINGSPROCEDURER (Energibalance & Agenter)
+            // =========================================================================
+
+            /**
+             * Nulstiller hele verdenen med en startmængde varmeenergi svarende til ~15 °C og 25 CO2-molekyler.
+             */
+            function setup() {
+                sunrays = [];
+                heats = [];
+                irs = [];
+                co2s = [];
+
+                countReflectedIRs = 0;
+                countExitedIRs = 0;
+                ticks = 0;
+                sunSpawnAccumulator = 0;
+                plotHistory = [];
+
+                // Opret initial varmeenergi i jorden (30 røde prikker -> 15.0 °C ligevægt ved start)
+                for (let i = 0; i < BASELINE_HEAT_PACKETS; i++) {
+                    heats.push({
+                        x: MIN_X + Math.random() * (MAX_X - MIN_X),
+                        y: MIN_Y + 0.5 + Math.random() * (Math.abs(MIN_Y) - 1.0),
+                        heading: Math.random() * 360
+                    });
+                }
+
+                // Start med 25 CO2-molekyler i atmosfæren (svarende til naturlig drivhuseffekt)
+                addCO2(25, false);
+
+                // Gem startpunktet (tick 0) i grafhistorikken
+                plotHistory.push({
+                    tick: 0,
+                    temp: getCurrentTemperature(),
+                    ratio: 0
+                });
+
+                updateMonitors();
+                renderWorld();
+                renderPlots();
+            }
+
+            /**
+             * Opretter indkommende gule solstråler fra toppen af verdenen (y = 22)
+             * styret af `sunBrightness`.
+             */
+            function makeSunshine() {
+                // Ved sunBrightness = 1.0 udsendes i gennemsnit 0.72 solstråler pr. tick
+                sunSpawnAccumulator += 0.72 * sunBrightness;
+
+                while (sunSpawnAccumulator >= 1) {
+                    sunSpawnAccumulator -= 1;
+                    // Spred solstrålerne jævnt hen over himlen i skrå vinkel (160° ned mod højre)
+                    const startX = MIN_X + Math.random() * (MAX_X - MIN_X - 4);
+                    sunrays.push({
+                        x: startX,
+                        y: MAX_Y,
+                        heading: 160,
+                        reflected: false
+                    });
+                }
+            }
+
+            /**
+             * Bevæger solstråler gennem rum og atmosfære samt håndterer refleksion/absorption ved y <= 0.
+             */
+            function runSunshine() {
+                const speed = 0.42 * (0.75 + 0.25 * sunBrightness);
+                const remainingSun = [];
+
+                for (let i = 0; i < sunrays.length; i++) {
+                    const ray = sunrays[i];
+                    const vec = headingToVector(ray.heading);
+                    const nextX = ray.x + vec.dx * speed;
+                    const nextY = ray.y + vec.dy * speed;
+
+                    if (!isInsideWorld(nextX, nextY)) {
+                        continue; // Forlader lærredet
+                    }
+
+                    ray.x = nextX;
+                    ray.y = nextY;
+
+                    // Rammer jordoverfladen (y <= 0) på vej nedad
+                    if (!ray.reflected && ray.y <= EARTH_TOP) {
+                        if (Math.random() < albedo) {
+                            // Reflekteres af overfladen tilbage op mod rummet (heading 20°)
+                            ray.heading = 180 - ray.heading;
+                            ray.y = EARTH_TOP + 0.08;
+                            ray.reflected = true;
+                            remainingSun.push(ray);
+                        } else {
+                            // Absorberes i jorden og bliver til en rød varmeprik!
+                            heats.push({
+                                x: ray.x,
+                                y: -0.6 - Math.random() * 1.2,
+                                heading: 120 + Math.random() * 120
+                            });
+                        }
+                    } else {
+                        remainingSun.push(ray);
+                    }
+                }
+
+                sunrays = remainingSun;
+            }
+
+            /**
+             * Bevæger de røde varmeprikker tilfældigt rundt i jorden (y mellem -8 og -0.5)
+             * og lader dem udsende opadgående magenta IR-stråler med sandsynlighed proportional med varmen.
+             */
+            function runHeat() {
+                const remainingHeats = [];
+
+                // Udstrålingssandsynlighed pr. varmeprik pr. tick:
+                // Kalibreret så ligevægt indtræffer ved ~30 pakker (15.0 °C) når albedo=0.30, sun=1.0, CO2=25
+                const emitProbPerPacket = 0.0168;
+
+                for (let i = 0; i < heats.length; i++) {
+                    const h = heats[i];
+
+                    // Tilfældig termisk bevægelse i jorden
+                    const turn = (Math.random() - 0.5) * 50;
+                    h.heading = normalizeHeading(h.heading + turn);
+
+                    const dist = 0.14;
+                    const vec = headingToVector(h.heading);
+                    let nextX = h.x + vec.dx * dist;
+                    let nextY = h.y + vec.dy * dist;
+
+                    // Hold varmeprikkerne inde i jorden (y < -0.45 og y > -8.3)
+                    if (nextX < EDGE_MIN_X + 0.3 || nextX > EDGE_MAX_X - 0.3) {
+                        h.heading = normalizeHeading(360 - h.heading);
+                        nextX = Math.max(EDGE_MIN_X + 0.3, Math.min(EDGE_MAX_X - 0.3, nextX));
+                    }
+                    if (nextY > -0.45 || nextY < EDGE_MIN_Y + 0.2) {
+                        h.heading = normalizeHeading(180 - h.heading);
+                        nextY = Math.max(EDGE_MIN_Y + 0.2, Math.min(-0.45, nextY));
+                    }
+
+                    h.x = nextX;
+                    h.y = nextY;
+
+                    // Omdannes varmeprikken til en udgående IR-stråle?
+                    if (Math.random() < emitProbPerPacket) {
+                        irs.push({
+                            x: h.x,
+                            y: EARTH_TOP + 0.1,
+                            heading: 20, // Skråt opad mod højre (samme vinkel som i NetLogo-modellen)
+                            returningDown: false
+                        });
+                    } else {
+                        remainingHeats.push(h);
+                    }
+                }
+
+                heats = remainingHeats;
+            }
+
+            /**
+             * Bevæger magenta IR-stråler op gennem atmosfæren, tjekker kollision med CO2-molekyler,
+             * optager tilbagestrålet IR som ny varme ved jorden og tæller undslupne IR-stråler ved y > 17.
+             */
+            function runIR() {
+                const remainingIRs = [];
+
+                for (let i = 0; i < irs.length; i++) {
+                    const ir = irs[i];
+                    const vec = headingToVector(ir.heading);
+                    const nextX = ir.x + vec.dx * 0.35;
+                    const nextY = ir.y + vec.dy * 0.35;
+
+                    // Hvis strålen rammer sidekanterne af verdenen, fjernes den
+                    if (nextX < EDGE_MIN_X || nextX > EDGE_MAX_X) {
+                        continue;
+                    }
+
+                    ir.x = nextX;
+                    ir.y = nextY;
+
+                    // 1. Hvis IR-strålen er på vej ned mod jorden og rammer jordoverfladen (y <= 0):
+                    if (ir.returningDown && ir.y <= EARTH_TOP) {
+                        countReflectedIRs++;
+                        // Optages igen i jorden som rød varmeenergi!
+                        heats.push({
+                            x: ir.x,
+                            y: -0.6 - Math.random() * 1.2,
+                            heading: 120 + Math.random() * 120
+                        });
+                        continue; // IR-strålen er nu omdannet til varmeenergi
+                    }
+
+                    // 2. Hvis IR-strålen når over atmosfæren (y > sky-top = 17):
+                    if (!ir.returningDown && ir.y > SKY_TOP) {
+                        countExitedIRs++;
+                        continue; // Strålen har forladt jorden ud i rummet
+                    }
+
+                    // 3. Tjek kollision med CO2-molekyler i atmosfæren (kun opadgående IR-stråler)
+                    if (!ir.returningDown && ir.y > EARTH_TOP && ir.y <= SKY_TOP) {
+                        const irPatch = toPatchCoords(ir.x, ir.y);
+                        let hitCO2 = false;
+
+                        for (let j = 0; j < co2s.length; j++) {
+                            const mol = co2s[j];
+                            const molPatch = toPatchCoords(mol.x, mol.y);
+                            // Tjek både samme patch og tæt afstand for jævn interaktion
+                            if (
+                                (molPatch.px === irPatch.px && molPatch.py === irPatch.py) ||
+                                (Math.abs(mol.x - ir.x) < 0.65 && Math.abs(mol.y - ir.y) < 0.65)
+                            ) {
+                                hitCO2 = true;
+                                break;
+                            }
+                        }
+
+                        if (hitCO2) {
+                            // Spejl lodret retning (180° - heading), så IR-strålen sendes ned mod jorden
+                            ir.heading = normalizeHeading(180 - ir.heading);
+                            ir.returningDown = true;
+                        }
+                    }
+
+                    remainingIRs.push(ir);
+                }
+
+                irs = remainingIRs;
+            }
+
+            /**
+             * Tilføjer CO2-molekyler tilfældigt i atmosfæren (y mellem 1 og 17).
+             */
+            function addCO2(amount = 25, shouldRender = true) {
+                const skyHeight = SKY_TOP - EARTH_TOP; // 17
+                for (let i = 0; i < amount; i++) {
+                    const rx = MIN_X + Math.random() * (MAX_X - MIN_X);
+                    const ry = 0.6 + Math.random() * (skyHeight - 0.2);
+                    co2s.push({
+                        x: rx,
+                        y: ry,
+                        heading: Math.random() * 360
+                    });
+                }
+                if (shouldRender) {
+                    updateMonitors();
+                    renderWorld();
+                }
+            }
+
+            /**
+             * Fjerner tilfældige CO2-molekyler fra atmosfæren.
+             */
+            function removeCO2(amount = 25) {
+                const toRemove = Math.min(amount, co2s.length);
+                for (let i = 0; i < toRemove; i++) {
+                    const idx = Math.floor(Math.random() * co2s.length);
+                    co2s.splice(idx, 1);
+                }
+                updateMonitors();
+                renderWorld();
+            }
+
+            function setCO2Count(target) {
+                if (co2s.length < target) {
+                    addCO2(target - co2s.length, true);
+                } else if (co2s.length > target) {
+                    removeCO2(co2s.length - target);
+                }
+            }
+
+            /**
+             * Bevæger CO2-molekylerne tilfældigt rundt inde i atmosfæren (y mellem 1 og 17).
+             */
+            function runCO2() {
+                for (let i = 0; i < co2s.length; i++) {
+                    const mol = co2s[i];
+                    const turn = Math.floor(Math.random() * 51) - 25;
+                    mol.heading = normalizeHeading(mol.heading + turn);
+
+                    const dist = 0.06 + Math.random() * 0.1;
+                    const vec = headingToVector(mol.heading);
+                    const aheadX = mol.x + vec.dx * dist;
+                    const aheadY = mol.y + vec.dy * dist;
+                    const aheadPatch = toPatchCoords(aheadX, aheadY);
+
+                    const outOfY = aheadPatch.py <= EARTH_TOP || aheadPatch.py > SKY_TOP;
+                    const outOfX = aheadPatch.px < MIN_X || aheadPatch.px > MAX_X;
+
+                    if (outOfY) mol.heading = normalizeHeading(180 - mol.heading);
+                    if (outOfX) mol.heading = normalizeHeading(360 - mol.heading);
+
+                    const moveVec = headingToVector(mol.heading);
+                    mol.x = Math.max(MIN_X - 0.4, Math.min(MAX_X + 0.4, mol.x + moveVec.dx * dist));
+                    mol.y = Math.max(0.55, Math.min(SKY_TOP + 0.45, mol.y + moveVec.dy * dist));
+                }
+            }
+
+            /**
+             * Udfører ét samlet simulationstrin (tick).
+             */
+            function stepSimulation() {
+                makeSunshine();
+                runSunshine();
+                runHeat();
+                runIR();
+                runCO2();
+                ticks++;
+
+                const currentTemp = getCurrentTemperature();
+                const totalIR = countExitedIRs + countReflectedIRs;
+                const ratio = totalIR > 0 ? countReflectedIRs / totalIR : 0;
+
+                plotHistory.push({
+                    tick: ticks,
+                    temp: currentTemp,
+                    ratio: ratio
+                });
+
+                updateMonitors();
+            }
+
+            // =========================================================================
+            // 6. CANVAS-RENDERING (Verden + To Realtidsgrafer)
+            // =========================================================================
+
+            function resizeCanvases() {
+                const dpr = window.devicePixelRatio || 1;
+
+                const canvases = [
+                    { el: worldCanvas, ctx: worldCtx },
+                    { el: tempPlotCanvas, ctx: tempPlotCtx },
+                    { el: ratioPlotCanvas, ctx: ratioPlotCtx }
+                ];
+
+                for (let i = 0; i < canvases.length; i++) {
+                    const rect = canvases[i].el.parentElement.getBoundingClientRect();
+                    canvases[i].el.width = Math.round(rect.width * dpr);
+                    canvases[i].el.height = Math.round(rect.height * dpr);
+                    canvases[i].ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+
+                renderWorld();
+                renderPlots();
+            }
+
+            /**
+             * Tegner NetLogo-verdenen med alle lag og agenter.
+             */
+            function renderWorld() {
+                const dpr = window.devicePixelRatio || 1;
+                const width = worldCanvas.width / dpr;
+                const height = worldCanvas.height / dpr;
+                if (width <= 0 || height <= 0) return;
+
+                const patchW = width / COLS;
+                const patchH = height / ROWS;
+
+                worldCtx.clearRect(0, 0, width, height);
+
+                // 1. Tegn baggrundspatches
+                for (let py = MAX_Y; py >= MIN_Y; py--) {
+                    const rowIdx = MAX_Y - py;
+                    const yPos = rowIdx * patchH;
+                    worldCtx.fillStyle = getPatchColor(py);
+                    worldCtx.fillRect(0, yPos, width, patchH + 0.6);
+                }
+
+                // 2. Valgfrit patch-gitter
+                if (showGrid) {
+                    worldCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+                    worldCtx.lineWidth = 1;
+                    worldCtx.beginPath();
+                    for (let c = 1; c < COLS; c++) {
+                        worldCtx.moveTo(c * patchW, 0);
+                        worldCtx.lineTo(c * patchW, height);
+                    }
+                    for (let r = 1; r < ROWS; r++) {
+                        worldCtx.moveTo(0, r * patchH);
+                        worldCtx.lineTo(width, r * patchH);
+                    }
+                    worldCtx.stroke();
+                }
+
+                // 3. Lagmarkeringer
+                if (showLabels) {
+                    const spaceBorderY = (MAX_Y - SKY_TOP) * patchH;
+                    worldCtx.save();
+                    worldCtx.strokeStyle = "rgba(255, 255, 255, 0.38)";
+                    worldCtx.setLineDash([5, 5]);
+                    worldCtx.lineWidth = 1.2;
+                    worldCtx.beginPath();
+                    worldCtx.moveTo(0, spaceBorderY);
+                    worldCtx.lineTo(width, spaceBorderY);
+                    worldCtx.stroke();
+                    worldCtx.restore();
+
+                    drawCanvasTag(worldCtx, "Verdensrummet (y > 17)", 10, 8, "rgba(2,6,23,0.65)", "#cbd5e1");
+                    drawCanvasTag(worldCtx, "Atmosfære (y = 1..17)", 10, spaceBorderY + 6, "rgba(15,23,42,0.55)", "#e0f2fe");
+
+                    const surfaceY = (MAX_Y - EARTH_TOP) * patchH;
+                    drawCanvasTag(worldCtx, `Jordoverflade (y = 0, Albedo ${albedo.toFixed(2)})`, 10, surfaceY - 22, "rgba(15,23,42,0.72)", "#f8fafc");
+                    drawCanvasTag(worldCtx, "Jordens indre (y < 0)", 10, height - 24, "rgba(69,10,10,0.7)", "#fecaca");
+                }
+
+                function worldToCanvas(wx, wy) {
+                    return {
+                        cx: (wx - EDGE_MIN_X) * patchW,
+                        cy: (EDGE_MAX_Y - wy) * patchH
+                    };
+                }
+
+                // 4. Tegn indkommende/reflekterede solstråler (gule prikker med glød)
+                const sunRadius = Math.max(3, patchW * 0.25);
+                for (let i = 0; i < sunrays.length; i++) {
+                    const ray = sunrays[i];
+                    const { cx, cy } = worldToCanvas(ray.x, ray.y);
+
+                    worldCtx.beginPath();
+                    worldCtx.arc(cx, cy, sunRadius, 0, Math.PI * 2);
+                    worldCtx.fillStyle = "#facc15";
+                    worldCtx.fill();
+                    worldCtx.lineWidth = 1;
+                    worldCtx.strokeStyle = "#a16207";
+                    worldCtx.stroke();
+                }
+
+                // 5. Tegn varmeenergi i jorden (røde prikker)
+                const heatRadius = Math.max(3.2, patchW * 0.27);
+                for (let i = 0; i < heats.length; i++) {
+                    const h = heats[i];
+                    const { cx, cy } = worldToCanvas(h.x, h.y);
+
+                    worldCtx.beginPath();
+                    worldCtx.arc(cx, cy, heatRadius, 0, Math.PI * 2);
+                    worldCtx.fillStyle = "#ef4444";
+                    worldCtx.fill();
+                    worldCtx.lineWidth = 1;
+                    worldCtx.strokeStyle = "#7f1d1d";
+                    worldCtx.stroke();
+                }
+
+                // 6. Tegn IR-stråler (bølgede magenta strålepile)
+                const rayScale = Math.max(7.5, patchW * 0.72);
+                for (let i = 0; i < irs.length; i++) {
+                    const ir = irs[i];
+                    const { cx, cy } = worldToCanvas(ir.x, ir.y);
+                    drawIRRay(worldCtx, cx, cy, ir.heading, rayScale);
+                }
+
+                // 7. Tegn CO2-molekyler (grønt C-atom + to hvide O-atomer)
+                const co2Radius = Math.max(3.6, patchW * 0.34);
+                for (let i = 0; i < co2s.length; i++) {
+                    const mol = co2s[i];
+                    const { cx, cy } = worldToCanvas(mol.x, mol.y);
+                    drawCO2Molecule(worldCtx, cx, cy, mol.heading, co2Radius);
+                }
+            }
+
+            function drawCanvasTag(ctx, text, x, y, bgColor, textColor) {
+                ctx.save();
+                ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                const metrics = ctx.measureText(text);
+                const padX = 7;
+                const h = 17;
+                ctx.fillStyle = bgColor;
+                ctx.beginPath();
+                ctx.roundRect(x, y, metrics.width + padX * 2, h, 5);
+                ctx.fill();
+
+                ctx.fillStyle = textColor;
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x + padX, y + h / 2 + 0.5);
+                ctx.restore();
+            }
+
+            function drawIRRay(ctx, cx, cy, headingDeg, size) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(((headingDeg - 90) * Math.PI) / 180);
+
+                const halfLen = size * 0.62;
+                const amp = size * 0.22;
+
+                ctx.strokeStyle = "#f0abfc";
+                ctx.lineWidth = Math.max(1.8, size * 0.16);
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+
+                ctx.beginPath();
+                ctx.moveTo(-halfLen, 0);
+                ctx.lineTo(-halfLen * 0.5, -amp);
+                ctx.lineTo(0, amp);
+                ctx.lineTo(halfLen * 0.45, -amp * 0.6);
+                ctx.lineTo(halfLen, 0);
+                ctx.stroke();
+
+                const headSize = size * 0.32;
+                ctx.beginPath();
+                ctx.moveTo(halfLen - headSize, -headSize * 0.75);
+                ctx.lineTo(halfLen + 1, 0);
+                ctx.lineTo(halfLen - headSize, headSize * 0.75);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function drawCO2Molecule(ctx, cx, cy, headingDeg, r) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(((headingDeg - 90) * Math.PI) / 180);
+
+                const oRadius = r * 0.66;
+                const offset = r * 1.05;
+
+                ctx.lineWidth = 1.1;
+                ctx.strokeStyle = "#020617";
+
+                // Venstre O-atom
+                ctx.beginPath();
+                ctx.arc(-offset, 0, oRadius, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.fill();
+                ctx.stroke();
+
+                // Højre O-atom
+                ctx.beginPath();
+                ctx.arc(offset, 0, oRadius, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.fill();
+                ctx.stroke();
+
+                // Midterste C-atom
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fillStyle = "#22c55e";
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            /**
+             * Tegner begge realtidsgrafer:
+             * 1) Tid (Ticks) / Temperatur (°C)
+             * 2) Tid (Ticks) / Brøkdel reflekterede IR-stråler
+             */
+            function renderPlots() {
+                renderTemperaturePlot();
+                renderRatioPlot();
+            }
+
+            function renderTemperaturePlot() {
+                const dpr = window.devicePixelRatio || 1;
+                const width = tempPlotCanvas.width / dpr;
+                const height = tempPlotCanvas.height / dpr;
+                if (width <= 0 || height <= 0) return;
+
+                tempPlotCtx.clearRect(0, 0, width, height);
+
+                const padLeft = 42;
+                const padRight = 14;
+                const padTop = 14;
+                const padBottom = 24;
+                const plotW = width - padLeft - padRight;
+                const plotH = height - padTop - padBottom;
+                if (plotW <= 0 || plotH <= 0) return;
+
+                const maxTick = Math.max(100, ticks);
+
+                // Dynamisk Y-skala der starter på [-5 °C, 35 °C] og udvider sig ved ekstreme temperaturer
+                let minTemp = -5;
+                let maxTemp = 35;
+                for (let i = 0; i < plotHistory.length; i++) {
+                    if (plotHistory[i].temp < minTemp + 3) minTemp = Math.floor((plotHistory[i].temp - 5) / 5) * 5;
+                    if (plotHistory[i].temp > maxTemp - 3) maxTemp = Math.ceil((plotHistory[i].temp + 5) / 5) * 5;
+                }
+                const tempSpan = maxTemp - minTemp;
+
+                // Vandrette gitterlinjer & Y-akse labels
+                tempPlotCtx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                tempPlotCtx.textAlign = "right";
+                tempPlotCtx.textBaseline = "middle";
+
+                const steps = 4;
+                for (let s = 0; s <= steps; s++) {
+                    const val = minTemp + (s / steps) * tempSpan;
+                    const y = padTop + plotH - (s / steps) * plotH;
+
+                    tempPlotCtx.beginPath();
+                    tempPlotCtx.moveTo(padLeft, y);
+                    tempPlotCtx.lineTo(padLeft + plotW, y);
+                    tempPlotCtx.strokeStyle = s === 0 ? "#475569" : "#1e293b";
+                    tempPlotCtx.lineWidth = 1;
+                    tempPlotCtx.stroke();
+
+                    tempPlotCtx.fillStyle = "#94a3b8";
+                    tempPlotCtx.fillText(`${Math.round(val)}°`, padLeft - 6, y);
+                }
+
+                // Stiplet 15 °C referencelinje (global gennemsnitstemperatur)
+                if (15 >= minTemp && 15 <= maxTemp) {
+                    const refY = padTop + plotH - ((15 - minTemp) / tempSpan) * plotH;
+                    tempPlotCtx.save();
+                    tempPlotCtx.setLineDash([4, 4]);
+                    tempPlotCtx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+                    tempPlotCtx.beginPath();
+                    tempPlotCtx.moveTo(padLeft, refY);
+                    tempPlotCtx.lineTo(padLeft + plotW, refY);
+                    tempPlotCtx.stroke();
+                    tempPlotCtx.restore();
+                }
+
+                // Y-akse streg
+                tempPlotCtx.beginPath();
+                tempPlotCtx.moveTo(padLeft, padTop);
+                tempPlotCtx.lineTo(padLeft, padTop + plotH);
+                tempPlotCtx.strokeStyle = "#475569";
+                tempPlotCtx.stroke();
+
+                // X-akse tal
+                tempPlotCtx.textAlign = "center";
+                tempPlotCtx.textBaseline = "top";
+                tempPlotCtx.fillStyle = "#94a3b8";
+                tempPlotCtx.fillText("0", padLeft, padTop + plotH + 6);
+                tempPlotCtx.fillText(Math.round(maxTick / 2).toString(), padLeft + plotW / 2, padTop + plotH + 6);
+                tempPlotCtx.fillText(maxTick.toString(), padLeft + plotW - 4, padTop + plotH + 6);
+
+                // Temperaturkurve + aktuel temperaturmarkør
+                if (plotHistory.length > 0) {
+                    tempPlotCtx.beginPath();
+                    let lastPx = padLeft;
+                    let lastPy = padTop + plotH;
+
+                    for (let i = 0; i < plotHistory.length; i++) {
+                        const pt = plotHistory[i];
+                        const px = padLeft + (pt.tick / maxTick) * plotW;
+                        const py = padTop + plotH - ((pt.temp - minTemp) / tempSpan) * plotH;
+                        if (i === 0) {
+                            tempPlotCtx.moveTo(px, py);
+                        } else {
+                            tempPlotCtx.lineTo(px, py);
+                        }
+                        lastPx = px;
+                        lastPy = py;
+                    }
+
+                    tempPlotCtx.strokeStyle = "#ef4444";
+                    tempPlotCtx.lineWidth = 2.2;
+                    tempPlotCtx.lineJoin = "round";
+                    tempPlotCtx.stroke();
+
+                    // Aktuel temperaturmarkør (prik for enden af linjen)
+                    tempPlotCtx.beginPath();
+                    tempPlotCtx.arc(lastPx, lastPy, 3.8, 0, Math.PI * 2);
+                    tempPlotCtx.fillStyle = "#fca5a5";
+                    tempPlotCtx.fill();
+                    tempPlotCtx.lineWidth = 1.5;
+                    tempPlotCtx.strokeStyle = "#ef4444";
+                    tempPlotCtx.stroke();
+                }
+            }
+
+            function renderRatioPlot() {
+                const dpr = window.devicePixelRatio || 1;
+                const width = ratioPlotCanvas.width / dpr;
+                const height = ratioPlotCanvas.height / dpr;
+                if (width <= 0 || height <= 0) return;
+
+                ratioPlotCtx.clearRect(0, 0, width, height);
+
+                const padLeft = 38;
+                const padRight = 14;
+                const padTop = 14;
+                const padBottom = 24;
+                const plotW = width - padLeft - padRight;
+                const plotH = height - padTop - padBottom;
+                if (plotW <= 0 || plotH <= 0) return;
+
+                const maxTick = Math.max(100, ticks);
+
+                ratioPlotCtx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                ratioPlotCtx.textAlign = "right";
+                ratioPlotCtx.textBaseline = "middle";
+
+                const yLevels = [0, 0.25, 0.5, 0.75, 1.0];
+                for (let i = 0; i < yLevels.length; i++) {
+                    const val = yLevels[i];
+                    const y = padTop + plotH - val * plotH;
+
+                    ratioPlotCtx.beginPath();
+                    ratioPlotCtx.moveTo(padLeft, y);
+                    ratioPlotCtx.lineTo(padLeft + plotW, y);
+                    ratioPlotCtx.strokeStyle = val === 0 ? "#475569" : "#1e293b";
+                    ratioPlotCtx.lineWidth = 1;
+                    ratioPlotCtx.stroke();
+
+                    if (val === 0 || val === 0.5 || val === 1.0) {
+                        ratioPlotCtx.fillStyle = "#94a3b8";
+                        ratioPlotCtx.fillText(val.toFixed(1), padLeft - 6, y);
+                    }
+                }
+
+                ratioPlotCtx.beginPath();
+                ratioPlotCtx.moveTo(padLeft, padTop);
+                ratioPlotCtx.lineTo(padLeft, padTop + plotH);
+                ratioPlotCtx.strokeStyle = "#475569";
+                ratioPlotCtx.stroke();
+
+                ratioPlotCtx.textAlign = "center";
+                ratioPlotCtx.textBaseline = "top";
+                ratioPlotCtx.fillStyle = "#94a3b8";
+                ratioPlotCtx.fillText("0", padLeft, padTop + plotH + 6);
+                ratioPlotCtx.fillText(Math.round(maxTick / 2).toString(), padLeft + plotW / 2, padTop + plotH + 6);
+                ratioPlotCtx.fillText(maxTick.toString(), padLeft + plotW - 4, padTop + plotH + 6);
+
+                if (plotHistory.length > 0) {
+                    ratioPlotCtx.beginPath();
+                    let lastPx = padLeft;
+                    let lastPy = padTop + plotH;
+
+                    for (let i = 0; i < plotHistory.length; i++) {
+                        const pt = plotHistory[i];
+                        const px = padLeft + (pt.tick / maxTick) * plotW;
+                        const py = padTop + plotH - pt.ratio * plotH;
+                        if (i === 0) {
+                            ratioPlotCtx.moveTo(px, py);
+                        } else {
+                            ratioPlotCtx.lineTo(px, py);
+                        }
+                        lastPx = px;
+                        lastPy = py;
+                    }
+
+                    ratioPlotCtx.strokeStyle = "#e879f9";
+                    ratioPlotCtx.lineWidth = 2.2;
+                    ratioPlotCtx.lineJoin = "round";
+                    ratioPlotCtx.stroke();
+
+                    ratioPlotCtx.beginPath();
+                    ratioPlotCtx.arc(lastPx, lastPy, 3.5, 0, Math.PI * 2);
+                    ratioPlotCtx.fillStyle = "#f5d0fe";
+                    ratioPlotCtx.fill();
+                }
+            }
+
+            // =========================================================================
+            // 7. UI-OPDATERINGER, DOWNLOAD & ANIMATIONSLOOP
+            // =========================================================================
+
+            function updateMonitors() {
+                const temp = getCurrentTemperature();
+                const tempFormatted = `${temp.toFixed(1)} °C`;
+
+                monTemp.textContent = tempFormatted;
+                plotTempBadge.textContent = tempFormatted;
+                heatPacketsBadge.textContent = `${heats.length} varmeprikker`;
+
+                monCO2.textContent = co2s.length.toLocaleString("da-DK");
+                co2Badge.textContent = `${co2s.length} CO₂`;
+                monTicks.textContent = ticks.toLocaleString("da-DK");
+                monExited.textContent = countExitedIRs.toLocaleString("da-DK");
+                monReflected.textContent = countReflectedIRs.toLocaleString("da-DK");
+
+                const totalIR = countExitedIRs + countReflectedIRs;
+                const ratio = totalIR > 0 ? countReflectedIRs / totalIR : 0;
+                plotRatioBadge.textContent = `${ratio.toFixed(3)} (${(ratio * 100).toFixed(0)}%)`;
+            }
+
+            function setRunning(running) {
+                isRunning = running;
+                if (isRunning) {
+                    btnGo.classList.remove("btn-primary");
+                    btnGo.classList.add("btn-pause");
+                    btnGoText.textContent = "Pause";
+                    iconPlay.style.display = "none";
+                    iconPause.style.display = "inline";
+
+                    statusPill.classList.add("running");
+                    statusText.textContent = "Kører";
+
+                    lastFrameTime = performance.now();
+                    tickAccumulator = 0;
+                    requestAnimationFrame(animationLoop);
+                } else {
+                    btnGo.classList.remove("btn-pause");
+                    btnGo.classList.add("btn-primary");
+                    btnGoText.textContent = "Go";
+                    iconPlay.style.display = "inline";
+                    iconPause.style.display = "none";
+
+                    statusPill.classList.remove("running");
+                    statusText.textContent = "Sat på pause";
+                }
+            }
+
+            function animationLoop(now) {
+                if (!isRunning) return;
+
+                const dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+                lastFrameTime = now;
+                tickAccumulator += dt * ticksPerSecond;
+
+                let stepped = false;
+                while (tickAccumulator >= 1) {
+                    stepSimulation();
+                    tickAccumulator -= 1;
+                    stepped = true;
+                }
+
+                if (stepped) {
+                    renderWorld();
+                    renderPlots();
+                }
+
+                requestAnimationFrame(animationLoop);
+            }
+
+            /**
+             * Downloader hele den aktuelle HTML-side som en selvstændig .html-fil.
+             */
+            function downloadStandaloneHTML() {
+                const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+                const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "drivhusgas_simulering.html";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+
+            // =========================================================================
+            // 8. EVENT LISTENERS & INITIALISERING
+            // =========================================================================
+
+            btnSetup.addEventListener("click", () => {
+                setup();
+            });
+
+            btnGo.addEventListener("click", () => {
+                setRunning(!isRunning);
+            });
+
+            btnStep.addEventListener("click", () => {
+                if (isRunning) setRunning(false);
+                stepSimulation();
+                renderWorld();
+                renderPlots();
+            });
+
+            btnDownload.addEventListener("click", downloadStandaloneHTML);
+
+            btnAddCO2.addEventListener("click", () => {
+                addCO2(25, true);
+            });
+
+            btnRemoveCO2.addEventListener("click", () => {
+                removeCO2(25);
+            });
+
+            presetBtns.forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const target = parseInt(btn.getAttribute("data-target-co2"), 10);
+                    setCO2Count(target);
+                });
+            });
+
+            albedoSlider.addEventListener("input", (e) => {
+                albedo = parseFloat(e.target.value);
+                albedoDisplay.textContent = `${albedo.toFixed(2)} (${Math.round(albedo * 100)}%)`;
+                renderWorld();
+            });
+
+            sunSlider.addEventListener("input", (e) => {
+                sunBrightness = parseFloat(e.target.value);
+                sunDisplay.textContent = `${sunBrightness.toFixed(2)} ×`;
+            });
+
+            speedSlider.addEventListener("input", (e) => {
+                ticksPerSecond = parseInt(e.target.value, 10);
+                speedDisplay.textContent = `${ticksPerSecond} ticks/sek`;
+            });
+
+            chkGrid.addEventListener("change", (e) => {
+                showGrid = e.target.checked;
+                renderWorld();
+            });
+
+            chkLabels.addEventListener("change", (e) => {
+                showLabels = e.target.checked;
+                renderWorld();
+            });
+
+            window.addEventListener("resize", resizeCanvases);
+
+            window.addEventListener("load", () => {
+                setup();
+                resizeCanvases();
+            });
+        })();
+    </script>
+</body>
+</html>

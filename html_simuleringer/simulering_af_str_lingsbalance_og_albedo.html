@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strålingsbalance & Albedo - Interaktiv Simulering</title>
+    <!-- Indlæs Tailwind CSS til responsivt og moderne design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Indlæs Google Font 'Inter' -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Tilpasset styling til range-sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        /* Sikrer skarpt canvas på alle skærme */
+        canvas {
+            display: block;
+            touch-action: manipulation;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Topbjælke / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-600 shadow-inner">
+                    <!-- Sol-ikon SVG -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4" fill="currentColor" />
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Strålingsbalance & Albedoeffekten</h1>
+                    <p class="text-xs sm:text-sm text-slate-500">Interaktiv agent-baseret simulering (baseret på NetLogo-model)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+                <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block border border-yellow-600"></span> Solstråle
+                <span class="w-2.5 h-2.5 rounded-full bg-red-600 inline-block ml-2"></span> Varmeenergi (absorberet)
+            </div>
+        </div>
+    </header>
+
+    <!-- Hovedindhold -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Venstre kolonne: Kontroller, Tællere & Graf (5 kolonner på desktop) -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Kontrolpanel -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Kontrolpanel</h2>
+                        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                            <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                            <span id="statusText">Sat på pause</span>
+                        </span>
+                    </div>
+
+                    <!-- Handlingsknapper (Setup, Go/Pause, Step) -->
+                    <div class="grid grid-cols-3 gap-2.5 mb-5">
+                        <button id="btnSetup" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-semibold text-sm bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 transition shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            Setup
+                        </button>
+
+                        <button id="btnGo" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white transition shadow-sm">
+                            <svg id="iconPlay" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <svg id="iconPause" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                            </svg>
+                            <span id="btnGoText">Go</span>
+                        </button>
+
+                        <button id="btnStep" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-semibold text-sm bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 transition shadow-sm" title="Kør ét enkelt tick">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                            </svg>
+                            Step
+                        </button>
+                    </div>
+
+                    <!-- Albedo Skyder -->
+                    <div class="mb-5 pt-4 border-t border-slate-100">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="albedoSlider" class="text-sm font-semibold text-slate-700">Albedo (refleksionsevne)</label>
+                            <span id="albedoValueDisplay" class="text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">0.70 (70%)</span>
+                        </div>
+                        <input id="albedoSlider" type="range" min="0" max="1" step="0.01" value="0.70" class="w-full my-1">
+                        <div class="flex justify-between text-[11px] text-slate-400 mb-3">
+                            <span>0.00 (Sort / fuld absorption)</span>
+                            <span>1.00 (Hvid / fuld refleksion)</span>
+                        </div>
+
+                        <!-- Hurtige forudindstillinger -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <button type="button" data-albedo="0.85" class="preset-btn px-2 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition text-center">
+                                ❄️ Frisk sne<br><span class="text-[10px] text-slate-500">0.85</span>
+                            </button>
+                            <button type="button" data-albedo="0.70" class="preset-btn px-2 py-1.5 text-xs font-medium rounded-lg border border-blue-300 bg-blue-50 text-blue-700 transition text-center">
+                                🌍 Standard<br><span class="text-[10px] text-blue-600">0.70</span>
+                            </button>
+                            <button type="button" data-albedo="0.20" class="preset-btn px-2 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition text-center">
+                                🌲 Skov/land<br><span class="text-[10px] text-slate-500">0.20</span>
+                            </button>
+                            <button type="button" data-albedo="0.06" class="preset-btn px-2 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition text-center">
+                                🌊 Hav<br><span class="text-[10px] text-slate-500">0.06</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hastighedsskyder -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="speedSlider" class="text-sm font-medium text-slate-700">Simuleringshastighed</label>
+                            <span id="speedValueDisplay" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">30 ticks/sek</span>
+                        </div>
+                        <input id="speedSlider" type="range" min="1" max="120" step="1" value="30" class="w-full my-1">
+                    </div>
+                </section>
+
+                <!-- Tællere (Monitors) -->
+                <section class="grid grid-cols-3 gap-3">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 leading-tight">Antal absorberede stråler</span>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="monitorAbsorb" class="text-2xl font-bold text-red-600 tabular-nums">0</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400 mt-1">Varme i jorden</span>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 leading-tight">Antal reflekterede stråler</span>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="monitorReflect" class="text-2xl font-bold text-amber-500 tabular-nums">0</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400 mt-1">Sendt tilbage</span>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 flex flex-col justify-between">
+                        <span class="text-xs font-medium text-slate-500 leading-tight">Ticks (tid)</span>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="monitorTicks" class="text-2xl font-bold text-slate-800 tabular-nums">0</span>
+                        </div>
+                        <span class="text-[11px] text-slate-400 mt-1">Simuleringstrin</span>
+                    </div>
+                </section>
+
+                <!-- Live Graf (Plot 1) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Målt albedo over tid</h3>
+                            <p class="text-xs text-slate-500 font-mono">countreflect / (countreflect + countabsorb)</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Aktuel måling</span>
+                            <span id="measuredAlbedoDisplay" class="text-sm font-bold text-slate-800 tabular-nums">—</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Graf Container -->
+                    <div class="relative w-full h-48 bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+                        <canvas id="plotCanvas" class="w-full h-full"></canvas>
+                    </div>
+
+                    <!-- Signaturforklaring til graf -->
+                    <div class="flex items-center justify-center gap-5 mt-3 text-xs text-slate-600">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-4 h-0.5 bg-slate-900 inline-block"></span>
+                            <span>Målt forhold</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-4 h-0.5 border-t-2 border-dashed border-blue-600 inline-block"></span>
+                            <span>Indstillet mål-albedo</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Højre kolonne: Simuleringslærred & Forklaring (7 kolonner på desktop) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Simuleringsverden (Graphics Window) -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-bold text-slate-800">Simuleringsverden</h2>
+                            <span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md font-mono">x: [-16, 16], y: [-16, 16]</span>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                            <input id="toggleGrid" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <span>Vis koordinatgitter</span>
+                        </label>
+                    </div>
+
+                    <!-- Kvadratisk lærred svarende til NetLogo's 33x33 patches (-16 til 16) -->
+                    <div class="relative w-full aspect-square max-h-[600px] mx-auto rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner bg-slate-900">
+                        <canvas id="worldCanvas" class="w-full h-full"></canvas>
+                        
+                        <!-- Små diskrete labels i hjørnerne af verdenen -->
+                        <div class="pointer-events-none absolute top-2.5 left-3 px-2 py-0.5 rounded bg-black/30 backdrop-blur-xs text-[11px] font-medium text-white">
+                            Atmosfære / Himmel (y &gt; 0)
+                        </div>
+                        <div class="pointer-events-none absolute bottom-2.5 left-3 px-2 py-0.5 rounded bg-black/40 backdrop-blur-xs text-[11px] font-medium text-amber-100">
+                            Undergrund / Jord (y &lt; 0)
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Pædagogisk forklaring på dansk -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Om modellen & Strålingsbalancen
+                    </h2>
+                    
+                    <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                        <div>
+                            <h3 class="font-semibold text-slate-800 mb-1">Hvordan virker simuleringen?</h3>
+                            <p>
+                                Modellen illustrerer, hvordan indkommende solstråling vekselvirker med jordens overflade. For hver <strong>10. tick</strong> udsendes et bundt af <strong>10 solstråler</strong> (gule prikker) fra toppen af atmosfæren skråt ned mod jorden (retning 160°).
+                            </p>
+                            <p class="mt-2">
+                                Når en solstråle rammer jordoverfladen (den hvide linje ved <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800 font-mono text-xs">y = 0</code>), afgør overfladens <strong>albedo</strong> dens skæbne:
+                            </p>
+                            <ul class="list-disc list-inside mt-1.5 space-y-1 ml-1">
+                                <li><strong class="text-amber-600">Refleksion:</strong> Med sandsynligheden svarende til <em>albedo</em> kastes strålen tilbage ud i rummet (ny retning 20°).</li>
+                                <li><strong class="text-red-600">Absorption:</strong> Hvis strålen ikke reflekteres, absorberes energien i jorden og omdannes til <strong>varmeenergi</strong> (røde prikker), der bevæger sig ned i undergrunden.</li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-4">
+                            <h3 class="font-semibold text-blue-900 mb-1.5">Ting du kan eksperimentere med</h3>
+                            <ul class="list-disc list-inside space-y-1.5 text-blue-950/80 text-xs sm:text-sm">
+                                <li><strong>Prøv forskellige overflader:</strong> Skift mellem <em>Frisk sne</em> (høj albedo på 0.85) og <em>Hav</em> (lav albedo på 0.06), og se hvor hurtigt jorden opvarmes (antal røde varmeprikker).</li>
+                                <li><strong>De store tals lov:</strong> Læg mærke til grafen til venstre. I starten svinger den målte albedo meget på grund af tilfældigheder, men efterhånden som mange stråler rammer jorden, stabiliserer kurven sig præcist omkring den indstillede mål-albedo.</li>
+                                <li><strong>Is-albedo-feedback:</strong> Overvej hvad der sker i virkeligheden, hvis global opvarmning smelter hvid havis (albedo ~0.85) og blotlægger mørkt havvand (albedo ~0.06).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-10 py-4 text-center text-xs text-slate-400">
+        Genskabt ud fra NetLogo-modellen <span class="font-mono text-slate-500">albedo_model.nlogox</span> • Kører lokalt i din browser
+    </footer>
+
+    <!-- JavaScript Simuleringsmotor -->
+    <script>
+        /**
+         * Simuleringsmotor for Strålingsbalance og Albedo
+         * Genskaber NetLogo-logikken 1:1 i et koordinatsystem fra -16 til 16.
+         */
+        (function() {
+            // --- KONSTANTER FOR VERDENEN ---
+            const WORLD_MIN = -16;
+            const WORLD_MAX = 16;
+            const PATCH_COUNT = 33; // Fra -16 til +16 inkl. 0 (33 patches i alt)
+            const EARTH_TOP = 0;
+
+            // --- TILSTANDSVARIABLER (GLOBALS) ---
+            let albedo = 0.70;
+            let countReflect = 0;
+            let countAbsorb = 0;
+            let count2 = 0; // Tæller ticks mellem solstråle-bundter
+            let ticks = 0;
+
+            // Lister over aktive agenter
+            let rays = [];  // Gule solstråler
+            let heats = []; // Røde varmeprikker
+
+            // Historik til grafen: array af { tick, measuredAlbedo, targetAlbedo }
+            let plotHistory = [];
+
+            // Afspilningstilstand
+            let isRunning = false;
+            let ticksPerSecond = 30;
+            let lastFrameTime = 0;
+            let tickAccumulator = 0;
+            let showGrid = false;
+
+            // --- DOM ELEMENTER ---
+            const worldCanvas = document.getElementById('worldCanvas');
+            const worldCtx = worldCanvas.getContext('2d');
+            const plotCanvas = document.getElementById('plotCanvas');
+            const plotCtx = plotCanvas.getContext('2d');
+
+            const btnSetup = document.getElementById('btnSetup');
+            const btnGo = document.getElementById('btnGo');
+            const btnStep = document.getElementById('btnStep');
+            const btnGoText = document.getElementById('btnGoText');
+            const iconPlay = document.getElementById('iconPlay');
+            const iconPause = document.getElementById('iconPause');
+
+            const statusBadge = document.getElementById('statusBadge');
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+
+            const albedoSlider = document.getElementById('albedoSlider');
+            const albedoValueDisplay = document.getElementById('albedoValueDisplay');
+            const presetButtons = document.querySelectorAll('.preset-btn');
+
+            const speedSlider = document.getElementById('speedSlider');
+            const speedValueDisplay = document.getElementById('speedValueDisplay');
+            const toggleGrid = document.getElementById('toggleGrid');
+
+            const monitorAbsorb = document.getElementById('monitorAbsorb');
+            const monitorReflect = document.getElementById('monitorReflect');
+            const monitorTicks = document.getElementById('monitorTicks');
+            const measuredAlbedoDisplay = document.getElementById('measuredAlbedoDisplay');
+
+            // --- HJÆLPEFUNKTIONER TIL NETLOGO-MATEMATIK ---
+
+            /**
+             * Konverterer NetLogo-heading (0 = op/nord, 90 = højre/øst, 180 = ned/syd)
+             * til (dx, dy) enhedsvektor i standard kartesisk koordinatsystem (x højre, y op).
+             */
+            function headingToVector(headingDeg) {
+                const rad = (headingDeg * Math.PI) / 180;
+                return {
+                    dx: Math.sin(rad),
+                    dy: Math.cos(rad)
+                };
+            }
+
+            /**
+             * Tjekker om koordinaten (x, y) er inden for NetLogo-verdenens grænser.
+             * I NetLogo har patches fra -16 til 16 kanter ved -16.5 og +16.5.
+             */
+            function isInsideWorld(x, y) {
+                return x >= -16.5 && x <= 16.5 && y >= -16.5 && y <= 16.5;
+            }
+
+            /**
+             * Genskaber NetLogo's `scale-color blue pycor -20 20` for himlen.
+             */
+            function getSkyPatchColor(pycor) {
+                // Normaliser pycor fra [-20, 20] til [0, 1]
+                const t = Math.max(0, Math.min(1, (pycor - (-20)) / (20 - (-20))));
+                // NetLogo blue er omkring RGB(52, 93, 169). scale-color går fra sort (t=0) til hvid (t=1)
+                let r, g, b;
+                const baseR = 45, baseG = 105, baseB = 195;
+                if (t < 0.5) {
+                    const f = t * 2;
+                    r = Math.round(baseR * f);
+                    g = Math.round(baseG * f);
+                    b = Math.round(baseB * f);
+                } else {
+                    const f = (t - 0.5) * 2;
+                    r = Math.round(baseR + (255 - baseR) * f);
+                    g = Math.round(baseG + (255 - baseG) * f);
+                    b = Math.round(baseB + (255 - baseB) * f);
+                }
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+
+            // --- NETLOGO SIMULERINGSPROCEDURER ---
+
+            /**
+             * `to setup` - Nulstiller verdenen, tællere og agenter.
+             */
+            function setup() {
+                rays = [];
+                heats = [];
+                countReflect = 0;
+                countAbsorb = 0;
+                count2 = 0;
+                ticks = 0;
+                plotHistory = [];
+
+                updateMonitors();
+                renderWorld();
+                renderPlot();
+            }
+
+            /**
+             * `to create-sunshine` - Opretter 10 gule solstråler ved y = 16, x fra -9 til 0.
+             */
+            function createSunshine() {
+                let xstart = -10;
+                count2 = 0;
+                for (let i = 0; i < 10; i++) {
+                    xstart = xstart + 1; // Giver x = -9, -8, -7, -6, -5, -4, -3, -2, -1, 0
+                    rays.push({
+                        x: xstart,
+                        y: 16,
+                        heading: 160 // 160 grader: nedad og lidt mod højre
+                    });
+                }
+            }
+
+            /**
+             * `to encounter-earth` - Tjekker om solstråler rammer jordoverfladen (y <= 0).
+             */
+            function encounterEarth() {
+                const remainingRays = [];
+
+                for (let i = 0; i < rays.length; i++) {
+                    const ray = rays[i];
+                    if (ray.y <= EARTH_TOP) {
+                        // NetLogo: ifelse 100 * albedo > random 100
+                        if (Math.random() < albedo) {
+                            // Reflekteres: set heading 180 - heading (180 - 160 = 20 grader)
+                            ray.heading = 180 - ray.heading;
+                            // Flyt strålen lige over y=0 så den ikke fanges igen i næste tick
+                            ray.y = EARTH_TOP + 0.01;
+                            countReflect++;
+                            remainingRays.push(ray);
+                        } else {
+                            // Absorberes: bliver til rød varmeprik (breed heats)
+                            countAbsorb++;
+                            heats.push({
+                                x: ray.x,
+                                y: ray.y,
+                                heading: ray.heading // Fortsætter i samme retning (160 grader) ned i jorden
+                            });
+                        }
+                    } else {
+                        remainingRays.push(ray);
+                    }
+                }
+
+                rays = remainingRays;
+            }
+
+            /**
+             * `to run-sunshine` - Bevæger solstråler og skaber nye bundter.
+             */
+            function runSunshine() {
+                const nextRays = [];
+                for (let i = 0; i < rays.length; i++) {
+                    const ray = rays[i];
+                    const vec = headingToVector(ray.heading);
+                    const nextX = ray.x + vec.dx * 0.3;
+                    const nextY = ray.y + vec.dy * 0.3;
+
+                    // `if not can-move? 0.3 [ die ]`
+                    if (isInsideWorld(nextX, nextY)) {
+                        ray.x = nextX;
+                        ray.y = nextY;
+                        nextRays.push(ray);
+                    }
+                }
+                rays = nextRays;
+
+                count2++;
+                if (count2 === 10) {
+                    createSunshine();
+                }
+
+                encounterEarth();
+            }
+
+            /**
+             * `to run-heat` - Bevæger de røde varmeprikker ned gennem jorden.
+             */
+            function runHeat() {
+                const nextHeats = [];
+                for (let i = 0; i < heats.length; i++) {
+                    const heat = heats[i];
+                    const vec = headingToVector(heat.heading);
+                    const nextX = heat.x + vec.dx * 0.5;
+                    const nextY = heat.y + vec.dy * 0.5;
+
+                    // `if not can-move? 0.5 [ die ]`
+                    if (isInsideWorld(nextX, nextY)) {
+                        heat.x = nextX;
+                        heat.y = nextY;
+                        nextHeats.push(heat);
+                    }
+                }
+                heats = nextHeats;
+            }
+
+            /**
+             * `to go` - Udfører ét samlet tick i simuleringen.
+             */
+            function stepSimulation() {
+                runSunshine();
+                runHeat();
+                ticks++;
+
+                // Opdater grafdata hvis mindst én stråle er blevet reflekteret eller absorberet
+                const totalInteracted = countReflect + countAbsorb;
+                if (totalInteracted > 0) {
+                    const measured = countReflect / totalInteracted;
+                    plotHistory.push({
+                        tick: ticks,
+                        measured: measured,
+                        target: albedo
+                    });
+                }
+
+                updateMonitors();
+            }
+
+            // --- GRAFIK & RENDERING ---
+
+            /**
+             * Tilpasser canvas-opløsning til skærmens pixel-tæthed (Retina/HiDPI)
+             */
+            function resizeCanvases() {
+                const dpr = window.devicePixelRatio || 1;
+
+                // Verdens-canvas
+                const worldRect = worldCanvas.parentElement.getBoundingClientRect();
+                worldCanvas.width = Math.round(worldRect.width * dpr);
+                worldCanvas.height = Math.round(worldRect.height * dpr);
+                worldCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                // Graf-canvas
+                const plotRect = plotCanvas.parentElement.getBoundingClientRect();
+                plotCanvas.width = Math.round(plotRect.width * dpr);
+                plotCanvas.height = Math.round(plotRect.height * dpr);
+                plotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                renderWorld();
+                renderPlot();
+            }
+
+            /**
+             * Tegner NetLogo-verdenen (patches + agenter) på lærredet.
+             */
+            function renderWorld() {
+                const width = worldCanvas.width / (window.devicePixelRatio || 1);
+                const height = worldCanvas.height / (window.devicePixelRatio || 1);
+                const patchW = width / PATCH_COUNT;
+                const patchH = height / PATCH_COUNT;
+
+                worldCtx.clearRect(0, 0, width, height);
+
+                // 1. Tegn baggrundens patches (pycor fra +16 øverst til -16 nederst)
+                for (let py = WORLD_MAX; py >= WORLD_MIN; py--) {
+                    const rowIdx = WORLD_MAX - py; // 0 øverst, 32 nederst
+                    const yPos = rowIdx * patchH;
+
+                    if (py > EARTH_TOP) {
+                        worldCtx.fillStyle = getSkyPatchColor(py);
+                    } else if (py === EARTH_TOP) {
+                        // Jordoverfladen (y = 0): Hvid linje som i NetLogo-koden
+                        // Vi toner lysstyrken en smule ud fra albedo som visuel feedback, men holder den lys/hvid
+                        worldCtx.fillStyle = '#ffffff';
+                    } else {
+                        // Undergrund (y < 0): NetLogo `brown + 3` (varm lysebrun jordfarve)
+                        worldCtx.fillStyle = '#a87c56';
+                    }
+
+                    // Tegn hele rækken af patches på én gang (+0.5px overlap for at undgå sprækker)
+                    worldCtx.fillRect(0, yPos, width, patchH + 0.6);
+                }
+
+                // Subtil skygge under jordoverfladen for ekstra dybde
+                const surfaceY = (WORLD_MAX - EARTH_TOP) * patchH;
+                worldCtx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+                worldCtx.fillRect(0, surfaceY + patchH, width, 3);
+
+                // Valgfrit koordinatgitter
+                if (showGrid) {
+                    worldCtx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                    worldCtx.lineWidth = 1;
+                    worldCtx.beginPath();
+                    for (let i = 1; i < PATCH_COUNT; i++) {
+                        const pos = i * patchW;
+                        worldCtx.moveTo(pos, 0);
+                        worldCtx.lineTo(pos, height);
+                        worldCtx.moveTo(0, pos);
+                        worldCtx.lineTo(width, pos);
+                    }
+                    worldCtx.stroke();
+                }
+
+                // Hjælpefunktion til at omregne verdenskoordinat (wx, wy) til canvas-pixels
+                function worldToCanvas(wx, wy) {
+                    const cx = (wx - (WORLD_MIN - 0.5)) * patchW;
+                    const cy = ((WORLD_MAX + 0.5) - wy) * patchH;
+                    return { cx, cy };
+                }
+
+                // Radius for prikkerne (svarer til NetLogo's "dot" shape)
+                const dotRadius = Math.max(3, patchW * 0.28);
+
+                // 2. Tegn solstråler (gule prikker)
+                for (let i = 0; i < rays.length; i++) {
+                    const ray = rays[i];
+                    const { cx, cy } = worldToCanvas(ray.x, ray.y);
+
+                    worldCtx.beginPath();
+                    worldCtx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+                    worldCtx.fillStyle = '#facc15'; // Klar solgul
+                    worldCtx.fill();
+                    worldCtx.lineWidth = 1;
+                    worldCtx.strokeStyle = '#ca8a04'; // Mørkere gul kant for høj kontrast mod hvid/lyseblå
+                    worldCtx.stroke();
+                }
+
+                // 3. Tegn varmeenergi (røde prikker)
+                for (let i = 0; i < heats.length; i++) {
+                    const heat = heats[i];
+                    const { cx, cy } = worldToCanvas(heat.x, heat.y);
+
+                    worldCtx.beginPath();
+                    worldCtx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+                    worldCtx.fillStyle = '#dc2626'; // Rød varme
+                    worldCtx.fill();
+                    worldCtx.lineWidth = 1;
+                    worldCtx.strokeStyle = '#7f1d1d';
+                    worldCtx.stroke();
+                }
+            }
+
+            /**
+             * Tegner live-grafen over målt albedo mod ticks (svarende til NetLogo Plot 1).
+             */
+            function renderPlot() {
+                const width = plotCanvas.width / (window.devicePixelRatio || 1);
+                const height = plotCanvas.height / (window.devicePixelRatio || 1);
+
+                plotCtx.clearRect(0, 0, width, height);
+
+                // Marginer til akser og tal
+                const padLeft = 36;
+                const padRight = 14;
+                const padTop = 14;
+                const padBottom = 24;
+                const plotW = width - padLeft - padRight;
+                const plotH = height - padTop - padBottom;
+
+                if (plotW <= 0 || plotH <= 0) return;
+
+                // X-aksens maksimum (starter på 100 som i NetLogo og udvider sig automatisk)
+                const maxTick = Math.max(100, ticks);
+
+                // Vandrette hjælpelinjer og Y-akse værdier (0.0, 0.5, 1.0)
+                plotCtx.font = '10px Inter, sans-serif';
+                plotCtx.textAlign = 'right';
+                plotCtx.textBaseline = 'middle';
+
+                const yTicks = [0, 0.25, 0.5, 0.75, 1.0];
+                yTicks.forEach(val => {
+                    const y = padTop + plotH - (val * plotH);
+                    
+                    plotCtx.beginPath();
+                    plotCtx.moveTo(padLeft, y);
+                    plotCtx.lineTo(padLeft + plotW, y);
+                    plotCtx.strokeStyle = val === 0 ? '#94a3b8' : '#e2e8f0';
+                    plotCtx.lineWidth = 1;
+                    plotCtx.stroke();
+
+                    if (val === 0 || val === 0.5 || val === 1.0) {
+                        plotCtx.fillStyle = '#64748b';
+                        plotCtx.fillText(val.toFixed(1), padLeft - 6, y);
+                    }
+                });
+
+                // Y-akse streg
+                plotCtx.beginPath();
+                plotCtx.moveTo(padLeft, padTop);
+                plotCtx.lineTo(padLeft, padTop + plotH);
+                plotCtx.strokeStyle = '#94a3b8';
+                plotCtx.stroke();
+
+                // X-akse værdier (0 og maxTick)
+                plotCtx.textAlign = 'center';
+                plotCtx.textBaseline = 'top';
+                plotCtx.fillStyle = '#64748b';
+                plotCtx.fillText('0', padLeft, padTop + plotH + 6);
+                plotCtx.fillText(Math.round(maxTick / 2).toString(), padLeft + plotW / 2, padTop + plotH + 6);
+                plotCtx.fillText(maxTick.toString(), padLeft + plotW - 4, padTop + plotH + 6);
+
+                // Stiplet referencelinje for den aktuelt indstillede mål-albedo
+                const targetY = padTop + plotH - (albedo * plotH);
+                plotCtx.save();
+                plotCtx.beginPath();
+                plotCtx.setLineDash([4, 4]);
+                plotCtx.moveTo(padLeft, targetY);
+                plotCtx.lineTo(padLeft + plotW, targetY);
+                plotCtx.strokeStyle = '#2563eb';
+                plotCtx.lineWidth = 1.5;
+                plotCtx.stroke();
+                plotCtx.restore();
+
+                // Tegn kurven for den målte albedo
+                if (plotHistory.length > 0) {
+                    plotCtx.beginPath();
+                    for (let i = 0; i < plotHistory.length; i++) {
+                        const pt = plotHistory[i];
+                        const px = padLeft + (pt.tick / maxTick) * plotW;
+                        const py = padTop + plotH - (pt.measured * plotH);
+                        if (i === 0) {
+                            plotCtx.moveTo(px, py);
+                        } else {
+                            plotCtx.lineTo(px, py);
+                        }
+                    }
+                    plotCtx.strokeStyle = '#0f172a';
+                    plotCtx.lineWidth = 2;
+                    plotCtx.lineJoin = 'round';
+                    plotCtx.stroke();
+                }
+            }
+
+            // --- UI OPDATERINGER ---
+
+            function updateMonitors() {
+                monitorAbsorb.textContent = countAbsorb.toLocaleString('da-DK');
+                monitorReflect.textContent = countReflect.toLocaleString('da-DK');
+                monitorTicks.textContent = ticks.toLocaleString('da-DK');
+
+                const total = countReflect + countAbsorb;
+                if (total > 0) {
+                    const ratio = countReflect / total;
+                    measuredAlbedoDisplay.textContent = `${ratio.toFixed(3)} (${Math.round(ratio * 100)}%)`;
+                } else {
+                    measuredAlbedoDisplay.textContent = '—';
+                }
+            }
+
+            function setRunningState(running) {
+                isRunning = running;
+                if (isRunning) {
+                    btnGo.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                    btnGo.classList.add('bg-amber-600', 'hover:bg-amber-700');
+                    btnGoText.textContent = 'Pause';
+                    iconPlay.classList.add('hidden');
+                    iconPause.classList.remove('hidden');
+
+                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800';
+                    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                    statusText.textContent = 'Kører';
+
+                    lastFrameTime = performance.now();
+                    tickAccumulator = 0;
+                    requestAnimationFrame(animationLoop);
+                } else {
+                    btnGo.classList.remove('bg-amber-600', 'hover:bg-amber-700');
+                    btnGo.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                    btnGoText.textContent = 'Go';
+                    iconPlay.classList.remove('hidden');
+                    iconPause.classList.add('hidden');
+
+                    statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700';
+                    statusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                    statusText.textContent = 'Sat på pause';
+                }
+            }
+
+            function updateAlbedoUI(newVal) {
+                albedo = Math.max(0, Math.min(1, parseFloat(newVal)));
+                albedoSlider.value = albedo.toFixed(2);
+                albedoValueDisplay.textContent = `${albedo.toFixed(2)} (${Math.round(albedo * 100)}%)`;
+
+                // Fremhæv aktiv forudindstilling hvis den matcher
+                presetButtons.forEach(btn => {
+                    const presetVal = parseFloat(btn.getAttribute('data-albedo'));
+                    if (Math.abs(presetVal - albedo) < 0.005) {
+                        btn.classList.add('border-blue-400', 'bg-blue-50', 'text-blue-700');
+                        btn.classList.remove('border-slate-200', 'bg-slate-50');
+                    } else {
+                        btn.classList.remove('border-blue-400', 'bg-blue-50', 'text-blue-700');
+                        btn.classList.add('border-slate-200', 'bg-slate-50');
+                    }
+                });
+
+                renderPlot();
+            }
+
+            // --- ANIMATIONSLOOP ---
+
+            function animationLoop(now) {
+                if (!isRunning) return;
+
+                const dt = (now - lastFrameTime) / 1000;
+                lastFrameTime = now;
+
+                // Undgå store spring hvis fanen har været i baggrunden
+                const safeDt = Math.min(dt, 0.1);
+                tickAccumulator += safeDt * ticksPerSecond;
+
+                let stepped = false;
+                while (tickAccumulator >= 1) {
+                    stepSimulation();
+                    tickAccumulator -= 1;
+                    stepped = true;
+                }
+
+                if (stepped) {
+                    renderWorld();
+                    renderPlot();
+                }
+
+                requestAnimationFrame(animationLoop);
+            }
+
+            // --- EVENT LISTENERS ---
+
+            btnSetup.addEventListener('click', () => {
+                setup();
+            });
+
+            btnGo.addEventListener('click', () => {
+                setRunningState(!isRunning);
+            });
+
+            btnStep.addEventListener('click', () => {
+                if (isRunning) {
+                    setRunningState(false);
+                }
+                stepSimulation();
+                renderWorld();
+                renderPlot();
+            });
+
+            albedoSlider.addEventListener('input', (e) => {
+                updateAlbedoUI(e.target.value);
+            });
+
+            presetButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    updateAlbedoUI(btn.getAttribute('data-albedo'));
+                });
+            });
+
+            speedSlider.addEventListener('input', (e) => {
+                ticksPerSecond = parseInt(e.target.value, 10);
+                speedValueDisplay.textContent = `${ticksPerSecond} ticks/sek`;
+            });
+
+            toggleGrid.addEventListener('change', (e) => {
+                showGrid = e.target.checked;
+                renderWorld();
+            });
+
+            window.addEventListener('resize', resizeCanvases);
+
+            // --- INITIALISERING ---
+            window.addEventListener('load', () => {
+                setup();
+                resizeCanvases();
+                updateAlbedoUI(0.70);
+            });
+        })();
+    </script>
+</body>
+</html>
