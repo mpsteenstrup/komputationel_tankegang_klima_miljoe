@@ -20,8 +20,13 @@
 [https://primmportal.com](https://primmportal.com)
 
 ### Stikord (ASKN)
+
 CMC model
+
 CT: Decompossition, pattern recognition, abstraction, algorithmic thinking
+
 Algoritme som rutediagram
+
 PRIMM
+
 Eleven skal kunne… (både bekendtgørelse og det konkrete projekt), hvordan teste eleven?,  SOLO-taksonomi
