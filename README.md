@@ -7,5 +7,4 @@
 html simuleringer
 
 * [simulering_af_drivhusgasser_og_str_lingsbalance](https://mpsteenstrup.github.io/komputationel_tankegang_klima_miljoe/html_simuleringer/simulering_af_drivhusgasser_og_str_lingsbalance.html)
-* [simulering_af_str_lingsbalance_og_albedo](https://mpsteenstrup.github.io/komputationel_tankegang_klima_miljoe/html_simuleringer/
-simulering_af_str_lingsbalance_og_albedo.html)
+* [simulering_af_str_lingsbalance_og_albedo](https://mpsteenstrup.github.io/komputationel_tankegang_klima_miljoe/html_simuleringer/simulering_af_str_lingsbalance_og_albedo.html)
